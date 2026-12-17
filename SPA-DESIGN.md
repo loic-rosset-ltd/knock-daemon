@@ -1,8 +1,13 @@
 # Single Packet Authorization — design
 
-**Status: core implemented and tested (51 tests). NOT yet wired into the running
-daemon.** See §7 for exactly what is and is not done — the distinction matters and
-is not blurred anywhere below.
+**Status: implemented, wired into the daemon, and reachable from a shipped client
+— but reviewed by nobody.** See §7 for exactly what is and is not done; the one
+thing that still matters is the absence of external cryptographic review.
+
+⚠️ *Superseded text kept visible per protocol §6: this read "**core implemented and
+tested (51 tests). NOT yet wired into the running daemon**" from the session-26
+core implementation until 2026-09-28. Phases 1-3 wired it the same week and this
+header was never updated — see §7.*
 
 SPA closes the one gap `SECURITY.md` is candid about: **a port-knock sequence is a
 cleartext secret.** Anyone on the path sees the destination ports and can replay
@@ -171,26 +176,60 @@ malformed. `SpaError::Open` deliberately covers both.
 
 ## 7. What is done, and what is not
 
-**Done — 51 tests, all passing (120 total in the crate):**
-- `spa/packet.rs` — wire format, AAD binding, runt/oversize/truncation rejection
-- `spa/payload.rs` — inner payload, bounds-checked reader, signature region
-- `spa/crypto.rs` — Argon2id, XChaCha20-Poly1305, X25519 (low-order point rejected),
-  Ed25519; every single-bit flip in the ciphertext is tested as rejected
-- `spa/replay.rs` — bounded, clock-injected replay guard
-- `spa/mod.rs` — `SpaVerifier`, the full accept path, end-to-end tests in both modes
+🔴 **This section was wrong on five of its seven bullets and on the status header,
+and it was wrong in public.** It was written when only the SPA core existed
+(session 26) and describes that moment; phases 1-3 wired the core into the daemon,
+added config plumbing, a client and keygen in the same week, and nothing came back
+here. It was corrected 2026-09-28 against the code, not against recollection — the
+superseded text is preserved below the table per protocol §6.
 
-**Not done — do not describe SPA as shipped:**
-- ❌ **Not wired into the running daemon.** Nothing calls `SpaVerifier` yet; the
-  capture path does not route UDP payloads to it. This is why the crate emits
-  dead-code warnings.
-- ❌ **No config plumbing** — no `[spa]` section, no key loading, no `authorized_keys` file.
-- ❌ **No client.** Nothing generates packets except the tests.
-- ❌ **No key-generation tooling** (`knockd2 spa-keygen`).
-- ❌ **No `knock-macos` support.**
-- ❌ **No interoperability with fwknop**, by design — different format, different primitives.
+**Done — measured 2026-09-28, not recalled:**
+
+| Claim | Evidence |
+|---|---|
+| Wired into the running daemon | `SpaWorker` runs on its own thread; `build_spa_verifier` is called at `src/main.rs:120` and `src/main.rs:214`. The verifier owns replay state, so **exactly one thread holds it** — see §4. |
+| No dead code left | `cargo build` emits **0** `never used`/`dead_code` warnings. |
+| Config plumbing | `[spa]` resolves to `config::ResolvedSpa`; `spa::keys::load_passphrase`, `load_static_secret` and `load_authorized_keys` are all reached from `build_spa_verifier`. |
+| A client exists | Second `[[bin]]` in `Cargo.toml`: `knock`, at `src/bin/knock.rs`. |
+| Key generation exists | `knock keygen` (`run_keygen`, `src/bin/knock.rs:509`) — **not** the `knockd2 spa-keygen` this section predicted. |
+| fwknop packets can be read | Feature `compat-fwknop`, **off by default**, strong subset only. This **reverses** the old "no interoperability with fwknop, by design" bullet. |
+| Tests | **153 daemon + 94 client**, all passing (`cargo test`, 2026-09-28) — not the 51/120 recorded below. |
+
+**Still not done — and the last one is the only one that should worry you:**
+- ❌ **No `knock-macos` support.** The macOS client speaks sequences, not SPA.
+  (Re-checked 2026-09-28: no SPA symbol anywhere in `knock-macos/Knock/`.)
 - ❌ **No external cryptographic review.** *The primitives are standard and the
   composition is conservative, but it has been reviewed by nobody. Do not present it
-  as audited.*
+  as audited.* **This bullet has survived every correction and is the real caveat.**
+- ❌ Replay state is still lost on restart (§4 records why this is bounded, not free).
+- ❌ GPG compatibility, NAT/forwarding, access stanzas and signal handling — §8.
+
+⚠️ **Superseded text, kept visible per protocol §6.** Everything below was true on
+2026-09-24 and false by 2026-09-26; it is retained because a silent edit would
+destroy the evidence of how the claim drifted, and because the drift is the point:
+*a status section in a design doc is shipping text, and it goes stale in exactly
+the week the work is going well.*
+
+> **Done — 51 tests, all passing (120 total in the crate):**
+> - `spa/packet.rs` — wire format, AAD binding, runt/oversize/truncation rejection
+> - `spa/payload.rs` — inner payload, bounds-checked reader, signature region
+> - `spa/crypto.rs` — Argon2id, XChaCha20-Poly1305, X25519 (low-order point rejected),
+>   Ed25519; every single-bit flip in the ciphertext is tested as rejected
+> - `spa/replay.rs` — bounded, clock-injected replay guard
+> - `spa/mod.rs` — `SpaVerifier`, the full accept path, end-to-end tests in both modes
+>
+> **Not done — do not describe SPA as shipped:**
+> - ❌ **Not wired into the running daemon.** Nothing calls `SpaVerifier` yet; the
+>   capture path does not route UDP payloads to it. This is why the crate emits
+>   dead-code warnings.
+> - ❌ **No config plumbing** — no `[spa]` section, no key loading, no `authorized_keys` file.
+> - ❌ **No client.** Nothing generates packets except the tests.
+> - ❌ **No key-generation tooling** (`knockd2 spa-keygen`).
+> - ❌ **No `knock-macos` support.**
+> - ❌ **No interoperability with fwknop**, by design — different format, different primitives.
+> - ❌ **No external cryptographic review.** *The primitives are standard and the
+>   composition is conservative, but it has been reviewed by nobody. Do not present it
+>   as audited.*
 
 ---
 
