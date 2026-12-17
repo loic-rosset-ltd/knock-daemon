@@ -1,6 +1,6 @@
 [package]
 name = "knock-daemon"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.80"
 description = "Port-knocking daemon for Linux — a knockd replacement that survives retries, retransmits and clients behind one NAT address."
@@ -111,6 +111,7 @@ assets = [
     ["README.md", "usr/share/doc/knock-daemon/README.md", "644"],
     ["DESIGN.md", "usr/share/doc/knock-daemon/DESIGN.md", "644"],
     ["packaging/README.md", "usr/share/doc/knock-daemon/PACKAGING.md", "644"],
+    ["LICENSE-MIT", "usr/share/doc/knock-daemon/LICENSE-MIT", "644"],
     ["LICENSE-APACHE", "usr/share/doc/knock-daemon/LICENSE-APACHE", "644"],
 ]
 conf-files = ["/etc/knock-daemon/knockd.toml"]

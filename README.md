@@ -21,12 +21,18 @@ front-end; this daemon is the server side it knocks against.
 
 ## Status
 
-**v0.1.0 — first public release. No known production deployments, no external
-users yet.** The matcher is heavily unit-tested and the packages are rehearsed on
+**v0.1.1 — first working public release. No known production deployments, no
+external users yet.** The matcher is heavily unit-tested and the packages are rehearsed on
 fresh Debian and AlmaLinux systems, but nobody outside this repository has run
 this against real traffic. It touches your firewall and it captures packets;
 weigh that accordingly, and read [SECURITY.md](SECURITY.md) before you deploy it
 in front of anything you care about.
+
+> ⚠️ **If you have `v0.1.0`, replace it.** Its packages shipped a systemd unit using
+> `DynamicUser=yes` alongside a `root:root 0640` config, so the daemon could not read
+> its own configuration and the service never started — `sudo knockd2 --check` passed
+> regardless, because it runs as root. `v0.1.1` is the first release that starts on a
+> fresh install.
 
 The **concurrent matcher is real and unit-tested**. Live capture has two
 backends — a pure-Rust `AF_PACKET` path (`capture-afpacket`, no libpcap) and a
