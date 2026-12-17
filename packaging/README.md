@@ -88,3 +88,32 @@ command. If your `open_command`/`close_command` does something broader (reaches
 the network, writes outside `/etc`, etc.) you may need to relax
 `RestrictAddressFamilies`, `ProtectSystem`, or `MemoryDenyWriteExecute`. Prefer
 the `nftables` backend where you can — it needs none of those loosened.
+
+## Testing a release artifact before it ships
+
+`v0.1.0` shipped packages whose service could not start on a fresh install: the
+unit used `DynamicUser=yes` while the config installed as `root:root 0640`, and
+the `.deb` carried no maintainer scripts at all. Every published asset was
+byte-perfect and every checksum verified — **a checksum is an integrity check,
+not a correctness check** — and the fix was already merged to `main`, it simply
+predated the tag. Nothing short of installing the artifact on a clean machine
+catches this.
+
+So, before tagging a release (Docker required):
+
+```sh
+./ci/package-test.sh       # builds the .deb, installs it on a fresh Debian 12
+./ci/package-test-rpm.sh   # builds the .rpm, installs it on a fresh AlmaLinux 9
+```
+
+Each asserts that the service reaches `active` as user `knockd2` with exactly
+`CAP_NET_RAW`+`CAP_NET_ADMIN`, that the daemon can read its own config, that
+both licences ship, and that removal stops the service. Pass a path to test an
+already-built or downloaded package instead of building one:
+
+```sh
+./ci/package-test.sh ~/Downloads/knock-daemon_0.1.1-1_amd64.deb
+```
+
+Both packages carry the same unit, so passing one proves nothing about the
+other — run both.
